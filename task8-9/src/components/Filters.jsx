@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 /**
  * Кнопки фильтров. Список фильтров приходит из App, поэтому новый фильтр
  * добавляется только в todoConfig.js.
@@ -7,7 +9,7 @@
  *   onChange: (id: string) => void
  * }} props
  */
-export default function Filters({ filters, activeFilter, onChange }) {
+function Filters({ filters, activeFilter, onChange }) {
   return (
     <div className="filters">
       {filters.map(filter => (
@@ -23,3 +25,6 @@ export default function Filters({ filters, activeFilter, onChange }) {
     </div>
   );
 }
+
+// memo: кнопки фильтров не перерисовываются, пока не сменился выбранный фильтр
+export default memo(Filters);

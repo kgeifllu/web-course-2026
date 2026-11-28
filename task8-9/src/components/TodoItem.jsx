@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, memo } from 'react';
 
 /**
  * Одна задача.
@@ -12,7 +12,7 @@ import { useState } from 'react';
  *   onEdit: (id: string, text: string) => void
  * }} props
  */
-export default function TodoItem({ todo, onToggle, onDelete, onEdit }) {
+function TodoItem({ todo, onToggle, onDelete, onEdit }) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(todo.text);
 
@@ -83,3 +83,6 @@ export default function TodoItem({ todo, onToggle, onDelete, onEdit }) {
     </li>
   );
 }
+
+// memo: при изменении одной задачи перерисовывается только она, остальные — нет
+export default memo(TodoItem);

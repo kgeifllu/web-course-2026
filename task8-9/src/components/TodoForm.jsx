@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, memo } from 'react';
 
 const MAX_LENGTH = 100;
 
@@ -7,7 +7,7 @@ const MAX_LENGTH = 100;
  * Текст поля хранится в локальном состоянии формы — App о нём не знает.
  * @param {{ onAdd: (text: string, completed: boolean) => void }} props
  */
-export default function TodoForm({ onAdd }) {
+function TodoForm({ onAdd }) {
   const [text, setText] = useState('');
   const [completed, setCompleted] = useState(false);
   const [error, setError] = useState('');
@@ -55,3 +55,6 @@ export default function TodoForm({ onAdd }) {
     </form>
   );
 }
+
+// memo: форма не перерисовывается, пока не изменились её props (onAdd)
+export default memo(TodoForm);

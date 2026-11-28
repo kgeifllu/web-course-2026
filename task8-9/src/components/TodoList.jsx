@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import TodoItem from './TodoItem.jsx';
 
 /**
@@ -9,7 +10,7 @@ import TodoItem from './TodoItem.jsx';
  *   onEdit: (id: string, text: string) => void
  * }} props
  */
-export default function TodoList({ todos, onToggle, onDelete, onEdit }) {
+function TodoList({ todos, onToggle, onDelete, onEdit }) {
   if (todos.length === 0) {
     return <p className="empty">Задач нет</p>;
   }
@@ -28,3 +29,6 @@ export default function TodoList({ todos, onToggle, onDelete, onEdit }) {
     </ul>
   );
 }
+
+// memo: список не перерисовывается, пока не изменился массив задач
+export default memo(TodoList);
