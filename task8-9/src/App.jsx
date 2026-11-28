@@ -38,8 +38,8 @@ function loadSetting(key, options, defaultId) {
 export default function App() {
   // loadTodos передаётся без скобок: React вызовет её один раз, при первом рендере
   const [todos, setTodos] = useState(loadTodos);
-  const [filterId, setFilterId] = useState('all');
-  const [sortId, setSortId] = useState('newest');
+  const [filterId, setFilterId] = useState(() => loadSetting(FILTER_KEY, FILTERS, 'all'));
+  const [sortId, setSortId] = useState(() => loadSetting(SORT_KEY, SORTS, 'newest'));
 
   // useEffect: сохраняем список в localStorage каждый раз, когда он меняется
   useEffect(() => {
@@ -49,6 +49,17 @@ export default function App() {
       // если localStorage недоступен, просто не сохраняем
     }
   }, [todos]);
+
+
+  // Сохраняем выбранные фильтр и сортировку, чтобы они не сбрасывались после F5
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILTER_KEY, filterId);
+      localStorage.setItem(SORT_KEY, sortId);
+    } catch (err) {
+      // если localStorage недоступен, просто не сохраняем
+    }
+  }, [filterId, sortId]);
 
   // useCallback: функции создаются один раз и не меняются между рендерами,
   // поэтому memo-компоненты, которые их получают, не перерисовываются зря.
