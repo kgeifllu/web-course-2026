@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zen-Money</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <h1>Zen-Money</h1>
+    <button id="theme-btn" type="button" class="secondary">Сменить тему</button>
+  </header>
+
+  <main class="layout">
+    <p id="message" class="message hidden"></p>
+
+    <section class="card">
+      <h2 id="form-title">Новая операция</h2>
+      <form id="transaction-form" novalidate>
+        <label>Сумма
+          <input id="amount" type="number" step="0.01" min="0.01" placeholder="0.00">
+        </label>
+        <label>Тип
+          <select id="type">
+            <option value="expense">Расход</option>
+            <option value="income">Доход</option>
+          </select>
+        </label>
+        <label>Категория
+          <select id="category"></select>
+        </label>
+        <label>Дата
+          <input id="date" type="date">
+        </label>
+        <label>Комментарий
+          <input id="comment" type="text" maxlength="200">
+        </label>
+        <div class="form-buttons">
+          <button type="submit" id="submit-btn">Добавить</button>
+          <button type="button" id="cancel-edit-btn" class="secondary hidden">Отмена</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Новая категория</h2>
+      <form id="category-form" class="inline-form" novalidate>
+        <input id="category-name" type="text" placeholder="Название" maxlength="50">
+        <select id="category-type">
+          <option value="expense">Расход</option>
+          <option value="income">Доход</option>
+        </select>
+        <button type="submit">Создать</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Сводка</h2>
+      <div class="summary">
+        <div>Доходы: <strong id="total-income" class="income">0.00</strong></div>
+        <div>Расходы: <strong id="total-expense" class="expense">0.00</strong></div>
+        <div>Баланс: <strong id="balance">0.00</strong></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Операции</h2>
+      <div id="filters" class="filters">
+        <select id="filter-type">
+          <option value="">Все типы</option>
+          <option value="income">Доходы</option>
+          <option value="expense">Расходы</option>
+        </select>
+        <select id="filter-category"></select>
+        <label>с <input id="filter-from" type="date"></label>
+        <label>по <input id="filter-to" type="date"></label>
+        <button type="button" id="reset-filters-btn" class="secondary">Сбросить</button>
+      </div>
+      <ul id="transactions-list" class="list"></ul>
+    </section>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
