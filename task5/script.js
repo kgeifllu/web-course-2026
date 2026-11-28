@@ -81,8 +81,10 @@ function handlePlayerClick(index) {
   }
 }
 
-// Запускает следующий раунд: добавляет шаг и снова показывает всю последовательность
+// Запускает следующий раунд: блокирует кнопки, добавляет шаг и снова показывает всю последовательность
 async function nextRound() {
+  state.isShowingSequence = true;
+  setPadsDisabled(true);
   addRandomStep();
   await wait(600);
   message.textContent = '';
