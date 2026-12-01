@@ -1,3 +1,6 @@
+// Сколько цифр в загаданном числе (от 1 до 10).
+const DIGITS_COUNT = 4;
+
 // Состояние игры
 let secretNumber = '';
 let history = []; // { guess: '1234', bulls: 1, cows: 2 }
@@ -12,8 +15,9 @@ const errorMsg = document.getElementById('error-msg');
 const winMsg = document.getElementById('win-msg');
 const attemptsCount = document.getElementById('attempts-count');
 const historyList = document.getElementById('history-list');
+const rules = document.querySelector('.rules');
 
-// Генерирует случайное 4-значное число с неповторяющимися цифрами (в виде строки)
+// Генерирует случайное число из DIGITS_COUNT неповторяющихся цифр (в виде строки)
 function generateSecretNumber() {
   const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -23,23 +27,23 @@ function generateSecretNumber() {
     [digits[i], digits[j]] = [digits[j], digits[i]];
   }
 
-  // Первая цифра не должна быть 0, чтобы число было "честным" 4-значным
+  // Первая цифра не должна быть 0
   if (digits[0] === '0') {
     [digits[0], digits[1]] = [digits[1], digits[0]];
   }
 
-  return digits.slice(0, 4).join('');
+  return digits.slice(0, DIGITS_COUNT).join('');
 }
 
 // Проверяет корректность ввода игрока. Возвращает строку с ошибкой или null, если всё в порядке
 function validateGuess(guess) {
-  if (!/^\d{4}$/.test(guess)) {
-    return 'Нужно ввести ровно 4 цифры (без букв и символов).';
+  if (!/^\d+$/.test(guess) || guess.length !== DIGITS_COUNT) {
+    return `Нужно ввести только цифры, их количество: ${DIGITS_COUNT}.`;
   }
 
   const uniqueDigits = new Set(guess.split(''));
-  if (uniqueDigits.size !== 4) {
-    return 'Все 4 цифры должны быть разными.';
+  if (uniqueDigits.size !== DIGITS_COUNT) {
+    return 'Все цифры должны быть разными.';
   }
 
   return null;
@@ -117,7 +121,7 @@ function handleGuess() {
   attempts++;
   history.push({ guess, bulls, cows });
 
-  if (bulls === 4) {
+  if (bulls === DIGITS_COUNT) {
     gameOver = true;
     winMsg.textContent = `Победа! Угадано за ${attempts} ${declineAttempts(attempts)}.`;
     winMsg.classList.remove('hidden');
@@ -146,6 +150,11 @@ function startNewGame() {
   history = [];
   attempts = 0;
   gameOver = false;
+
+  // Подстраиваем страницу под количество цифр
+  input.maxLength = DIGITS_COUNT;
+  input.placeholder = 'Например: ' + '1234567890'.slice(0, DIGITS_COUNT);
+  rules.textContent = `Загадано число из ${DIGITS_COUNT} неповторяющихся цифр. Угадай его за минимум попыток.`;
 
   input.value = '';
   input.disabled = false;
