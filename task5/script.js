@@ -13,6 +13,17 @@ const pads = [
   document.getElementById('pad-3')
 ];
 
+const audioCtx = new AudioContext();
+const frequencies = [262, 330, 392, 523];
+
+function playSound(index) {
+  const osc = audioCtx.createOscillator();
+  osc.frequency.value = frequencies[index];
+  osc.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.3);
+}
+
 const startBtn = document.getElementById('start-btn');
 const levelCount = document.getElementById('level-count');
 const message = document.getElementById('message');
@@ -26,6 +37,7 @@ function wait(ms) {
 // Подсвечивает одну кнопку на время, затем убирает подсветку
 async function flashPad(index) {
   pads[index].classList.add('active');
+  playSound(index);
   await wait(400);
   pads[index].classList.remove('active');
   await wait(200);
@@ -102,6 +114,7 @@ function endGame() {
 
 // Запуск новой игры
 async function startGame() {
+  audioCtx.resume();
   state.sequence = [];
   state.playerStep = 0;
   state.isGameActive = true;
@@ -118,6 +131,7 @@ startBtn.addEventListener('click', startGame);
 pads.forEach(pad => {
   pad.addEventListener('click', () => {
     const index = Number(pad.dataset.index);
+    playSound(index);
     handlePlayerClick(index);
   });
 });
