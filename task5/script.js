@@ -95,6 +95,7 @@ function handlePlayerClick(index) {
 
 // Запускает следующий раунд: блокирует кнопки, добавляет шаг и снова показывает всю последовательность
 async function nextRound() {
+  console.log(state.sequence)
   state.isShowingSequence = true;
   setPadsDisabled(true);
   addRandomStep();
