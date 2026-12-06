@@ -1,278 +1,318 @@
+
 'use strict';
 
-/* =====================================================================
-   1. КОНСТАНТЫ
-   ===================================================================== */
+/* ============================================================
+   1. MODEL — МОДЕЛЬ
+   Хранит данные и отвечает за взаимодействие с API.
+   ============================================================ */
 
-const API_URL = 'https://jsonplaceholder.typicode.com/posts';
-const LIMIT = 10;       // размер одной порции (параметр _limit)
-const MAX_POSTS = 100;  // всего постов в API; после них загрузка прекращается
+class Model {
+  constructor() {
+    this.API_URL = 'https://jsonplaceholder.typicode.com/posts';
+    this.LIMIT = 10;
+    this.MAX_POSTS = 100;
 
-/* =====================================================================
-   2. ЭЛЕМЕНТЫ СТРАНИЦЫ
-   ===================================================================== */
-
-const postsEl = document.getElementById('posts');       // контейнер карточек
-const counterEl = document.getElementById('counter');   // «Показано N из M»
-const loaderEl = document.getElementById('loader');     // «Загрузка…»
-const endEl = document.getElementById('end');           // «Больше постов нет»
-const sentinelEl = document.getElementById('sentinel'); // элемент-сторож внизу ленты
-const searchInput = document.getElementById('search-input'); // поле поиска
-const emptyEl = document.getElementById('empty');            // «ничего не найдено»
-const errorEl = document.getElementById('error');            // блок ошибки
-const errorTextEl = document.getElementById('error-text');   // текст ошибки
-const retryBtn = document.getElementById('retry-btn');       // кнопка «Повторить»
-
-const SEARCH_DELAY = 300; // задержка дебаунса поиска, мс
-
-/* =====================================================================
-   3. СОСТОЯНИЕ
-   Все загруженные посты лежат в ОДНОМ массиве state.posts.
-   Страница всегда рисуется из этого массива функцией renderPosts().
-   ===================================================================== */
-
-const state = {
-  posts: [],                 // все загруженные посты
-  isLoading: false,          // идёт ли сейчас запрос
-  hasMore: true,             // есть ли ещё посты на сервере
-  requestedStarts: new Set(),// значения _start, которые уже запрошены (или запрашиваются)
-  searchQuery: '',           // текущий поисковый запрос (в нижнем регистре)
-};
-
-/* =====================================================================
-   4. ЗАГРУЗКА ПОРЦИИ ПОСТОВ (async/await + try/catch)
-   ===================================================================== */
-
-async function loadPosts() {
-  // Защита от повторной загрузки:
-  // 1) если запрос уже идёт — второй не начинаем;
-  // 2) если посты кончились — грузить нечего.
-  if (state.isLoading || !state.hasMore) return;
-
-  // _start — сколько постов пропустить. Это ровно количество уже загруженных.
-  const start = state.posts.length;
-
-  // 3) если порция с таким _start уже была запрошена — не запрашиваем её снова
-  //    (иначе в массиве могли бы оказаться дубликаты одних и тех же постов)
-  if (state.requestedStarts.has(start)) return;
-
-  state.isLoading = true;
-  state.requestedStarts.add(start);
-  loaderEl.hidden = false; // показываем «Загрузка…»
-  hideError();             // прячем прошлую ошибку, если была
-
-  try {
-    // Формируем адрес с параметрами пагинации, например ?_start=20&_limit=10
-    const url = `${API_URL}?_start=${start}&_limit=${LIMIT}`;
-
-    // await ждёт ответа сервера, не блокируя страницу
-    const response = await fetch(url);
-
-    // fetch НЕ выбрасывает ошибку на ответы 404/500 — проверяем вручную
-    if (!response.ok) {
-      // Создаём ошибку и запоминаем в ней код ответа, чтобы потом
-      // показать пользователю понятное сообщение именно про сервер
-      const httpError = new Error(`HTTP ${response.status}`);
-      httpError.status = response.status;
-      throw httpError;
-    }
-
-    // Разбираем тело ответа как JSON — получаем массив постов
-    const newPosts = await response.json();
-
-    // Добавляем новые посты в конец общего массива
-    state.posts.push(...newPosts);
-
-    // Если пришло меньше, чем просили, или набрали 100 — постов больше нет
-    if (newPosts.length < LIMIT || state.posts.length >= MAX_POSTS) {
-      state.hasMore = false;
-    }
-
-    renderPosts();
-  } catch (error) {
-    // Порцию не получили — убираем её из «запрошенных», чтобы можно было повторить
-    state.requestedStarts.delete(start);
-    console.error('Ошибка загрузки постов:', error);
-    showError(getErrorMessage(error));
-    // Выходим, не вызывая updateStatus(): иначе переподписка наблюдателя
-    // сразу запустила бы новый запрос, и при отсутствии сети получился бы
-    // бесконечный поток неудачных запросов. (finally всё равно выполнится.)
-    return;
-  } finally {
-    // finally выполняется и при успехе, и при ошибке
-    state.isLoading = false;
-    loaderEl.hidden = true;
+    this.posts = [];
+    this.isLoading = false;
+    this.hasMore = true;
+    this.requestedStarts = new Set();
+    this.searchQuery = '';
   }
 
-  updateStatus();
-}
-
-/* =====================================================================
-   5. ОШИБКИ — понятные сообщения для пользователя
-   ===================================================================== */
-
-// getErrorMessage() — превращает техническую ошибку в текст для человека
-function getErrorMessage(error) {
-  // Есть код ответа — значит, сервер ответил, но с ошибкой (!response.ok)
-  if (error.status) {
-    return `Сервер вернул ошибку (код ${error.status}). Попробуйте ещё раз чуть позже.`;
-  }
-  // Кода нет — запрос вообще не дошёл до сервера (нет сети, сервер недоступен).
-  // В этом случае fetch сам выбрасывает TypeError.
-  return 'Не удалось загрузить посты. Проверьте подключение к интернету и нажмите «Повторить».';
-}
-
-function showError(message) {
-  errorTextEl.textContent = message;
-  errorEl.hidden = false;
-}
-
-function hideError() {
-  errorEl.hidden = true;
-}
-
-// Кнопка «Повторить» — заново запрашивает ту же порцию постов
-// (её _start был удалён из requestedStarts в блоке catch)
-retryBtn.addEventListener('click', () => {
-  loadPosts();
-});
-
-/* =====================================================================
-   6. ОТРИСОВКА ИЗ МАССИВА
-   ===================================================================== */
-
-// createPostCard() — создаёт DOM-элемент карточки для одного поста.
-// Используем textContent, а не innerHTML: текст с сервера не будет
-// интерпретирован как HTML (защита от XSS).
-function createPostCard(post) {
-  const card = document.createElement('article');
-  card.className = 'post';
-
-  // Строка: номер поста и автор (userId)
-  const meta = document.createElement('p');
-  meta.className = 'post__meta';
-
-  const idEl = document.createElement('span');
-  idEl.textContent = `Пост #${post.id}`;
-
-  const userEl = document.createElement('span');
-  userEl.textContent = `Автор: userId ${post.userId}`;
-
-  meta.append(idEl, userEl);
-
-  // Заголовок поста
-  const title = document.createElement('h2');
-  title.className = 'post__title';
-  title.textContent = post.title;
-
-  // Текст поста
-  const body = document.createElement('p');
-  body.className = 'post__body';
-  body.textContent = post.body;
-
-  card.append(meta, title, body);
-  return card;
-}
-
-// renderPosts() — полностью перерисовывает ленту из массива state.posts
-// с учётом поискового запроса
-function renderPosts() {
-  // Фильтруем ТОЛЬКО уже загруженные посты, к серверу не обращаемся.
-  // Оба значения в нижнем регистре — поиск без учёта регистра.
-  // Пустая строка входит в любую строку, поэтому без запроса покажутся все.
-  const postsToShow = state.posts.filter((post) =>
-    post.title.toLowerCase().includes(state.searchQuery)
-  );
-
-  // DocumentFragment — «временный контейнер»: собираем все карточки в нём
-  // и вставляем в страницу одной операцией (меньше перерисовок)
-  const fragment = document.createDocumentFragment();
-  postsToShow.forEach((post) => {
-    fragment.append(createPostCard(post));
-  });
-
-  // replaceChildren() удаляет старые карточки и вставляет новые
-  postsEl.replaceChildren(fragment);
-
-  // «Ничего не найдено» — только если есть запрос и он ничего не дал
-  emptyEl.hidden = !(state.searchQuery && postsToShow.length === 0);
-
-  // Счётчик: при поиске показываем, сколько найдено из загруженных
-  counterEl.textContent = state.searchQuery
-    ? `Найдено: ${postsToShow.length} из ${state.posts.length} загруженных`
-    : `Загружено постов: ${state.posts.length}`;
-}
-
-// updateStatus() — показывает «Больше постов нет» и отключает наблюдение,
-// когда все посты загружены; иначе перепроверяет, виден ли сторож
-function updateStatus() {
-  if (!state.hasMore) {
-    endEl.hidden = false;
-    observer.disconnect(); // больше не следим за сторожем — грузить нечего
-    return;
+  // Можно ли сейчас загружать следующую порцию?
+  canLoadMore() {
+    return !this.isLoading && this.hasMore;
   }
 
-  // Если после загрузки сторож всё ещё на экране (например, большой монитор
-  // и 10 карточек не заполнили его), IntersectionObserver сам не сработает —
-  // ведь состояние «виден» не изменилось. Переподписка заставляет его
-  // сразу проверить сторож заново и при необходимости догрузить ещё.
-  observer.unobserve(sentinelEl);
-  observer.observe(sentinelEl);
-}
+  // Загрузка следующей порции постов
+  async loadPosts() {
+    if (!this.canLoadMore()) return;
 
-/* =====================================================================
-   7. БЕСКОНЕЧНЫЙ СКРОЛЛ (IntersectionObserver)
-   ===================================================================== */
+    const start = this.posts.length;
 
-// Наблюдатель вызывает колбэк, когда сторож входит в область видимости
-// или выходит из неё. entries — массив записей по наблюдаемым элементам.
-const observer = new IntersectionObserver(
-  (entries) => {
-    const entry = entries[0];
-    // Пока активен поиск, новые порции не грузим: отфильтрованная лента
-    // короткая, сторож всё время на экране, и без этой проверки страница
-    // молча догрузила бы все 100 постов. Поиск — только по уже загруженным.
-    if (state.searchQuery) return;
+    // Не допускаем повторного запроса одной и той же порции
+    if (this.requestedStarts.has(start)) return;
 
-    // isIntersecting — сторож сейчас виден на экране
-    if (entry.isIntersecting) {
-      loadPosts();
+    this.isLoading = true;
+    this.requestedStarts.add(start);
+
+    try {
+      const url = `${this.API_URL}?_start=${start}&_limit=${this.LIMIT}`;
+
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        const httpError = new Error(`HTTP ${response.status}`);
+        httpError.status = response.status;
+        throw httpError;
+      }
+
+      const newPosts = await response.json();
+
+      // Добавляем полученные посты в общий массив
+      this.posts.push(...newPosts);
+
+      // Проверяем, закончились ли посты
+      if (
+        newPosts.length < this.LIMIT ||
+        this.posts.length >= this.MAX_POSTS
+      ) {
+        this.hasMore = false;
+      }
+
+      return newPosts;
+
+    } catch (error) {
+      // Разрешаем повторить неудачный запрос
+      this.requestedStarts.delete(start);
+      throw error;
+
+    } finally {
+      this.isLoading = false;
     }
-  },
-  {
-    // rootMargin: начинать загрузку заранее, за 200px до конца ленты
-    rootMargin: '0px 0px 200px 0px',
   }
-);
 
-/* =====================================================================
-   8. ПОИСК С ДЕБАУНСОМ (setTimeout / clearTimeout)
-   Дебаунс: фильтруем не на каждое нажатие клавиши, а только когда
-   пользователь перестал печатать на 300 мс.
-   ===================================================================== */
+  // Изменение поискового запроса
+  setSearchQuery(query) {
+    this.searchQuery = query.trim().toLowerCase();
+  }
 
-let searchTimer = null; // id отложенного вызова setTimeout
+  // Получение постов с учётом поиска
+  getVisiblePosts() {
+    return this.posts.filter((post) =>
+      post.title.toLowerCase().includes(this.searchQuery)
+    );
+  }
+}
 
-searchInput.addEventListener('input', () => {
-  // Каждое новое нажатие отменяет предыдущий отложенный поиск...
-  clearTimeout(searchTimer);
 
-  // ...и планирует новый через 300 мс
-  searchTimer = setTimeout(() => {
-    state.searchQuery = searchInput.value.trim().toLowerCase();
-    renderPosts();
+/* ============================================================
+   2. VIEW — ПРЕДСТАВЛЕНИЕ
+   Отвечает за отображение данных на странице.
+   ============================================================ */
 
-    // Поиск очищен — снова включаем подгрузку: проверяем, не виден ли сторож
-    if (!state.searchQuery && state.hasMore) {
-      updateStatus();
+class View {
+  constructor() {
+    // Получаем элементы HTML
+    this.postsEl = document.getElementById('posts');
+    this.counterEl = document.getElementById('counter');
+    this.loaderEl = document.getElementById('loader');
+    this.endEl = document.getElementById('end');
+    this.emptyEl = document.getElementById('empty');
+
+    this.errorEl = document.getElementById('error');
+    this.errorTextEl = document.getElementById('error-text');
+
+    this.searchInput = document.getElementById('search-input');
+    this.retryBtn = document.getElementById('retry-btn');
+    this.sentinelEl = document.getElementById('sentinel');
+  }
+
+  // Создание карточки одного поста
+  createPostCard(post) {
+    const card = document.createElement('article');
+    card.className = 'post';
+
+    const meta = document.createElement('p');
+    meta.className = 'post__meta';
+
+    const idEl = document.createElement('span');
+    idEl.textContent = `Пост #${post.id}`;
+
+    const userEl = document.createElement('span');
+    userEl.textContent = `Автор: userId ${post.userId}`;
+
+    meta.append(idEl, userEl);
+
+    const title = document.createElement('h2');
+    title.className = 'post__title';
+    title.textContent = post.title;
+
+    const body = document.createElement('p');
+    body.className = 'post__body';
+    body.textContent = post.body;
+
+    card.append(meta, title, body);
+
+    return card;
+  }
+
+  // Отрисовка списка постов
+  renderPosts(posts, searchQuery, totalLoaded) {
+    const fragment = document.createDocumentFragment();
+
+    posts.forEach((post) => {
+      fragment.append(this.createPostCard(post));
+    });
+
+    this.postsEl.replaceChildren(fragment);
+
+    // Показываем сообщение, если ничего не найдено
+    this.emptyEl.hidden = !(searchQuery && posts.length === 0);
+
+    // Обновляем счётчик
+    this.counterEl.textContent = searchQuery
+      ? `Найдено: ${posts.length} из ${totalLoaded} загруженных`
+      : `Загружено постов: ${totalLoaded}`;
+  }
+
+  // Показать индикатор загрузки
+  showLoader() {
+    this.loaderEl.hidden = false;
+  }
+
+  // Скрыть индикатор загрузки
+  hideLoader() {
+    this.loaderEl.hidden = true;
+  }
+
+  // Показать ошибку
+  showError(message) {
+    this.errorTextEl.textContent = message;
+    this.errorEl.hidden = false;
+  }
+
+  // Скрыть ошибку
+  hideError() {
+    this.errorEl.hidden = true;
+  }
+
+  // Сообщение о том, что посты закончились
+  showEnd() {
+    this.endEl.hidden = false;
+  }
+}
+
+
+/* ============================================================
+   3. CONTROLLER — КОНТРОЛЛЕР
+   Связывает Model и View, обрабатывает действия пользователя.
+   ============================================================ */
+
+class Controller {
+  constructor(model, view) {
+    this.model = model;
+    this.view = view;
+
+    this.SEARCH_DELAY = 300;
+    this.searchTimer = null;
+
+    // Создаём наблюдатель для бесконечной прокрутки
+    this.observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+
+        // Во время поиска новые посты не загружаем
+        if (this.model.searchQuery) return;
+
+        if (entry.isIntersecting) {
+          this.loadPosts();
+        }
+      },
+      {
+        rootMargin: '0px 0px 200px 0px',
+      }
+    );
+
+    this.init();
+  }
+
+  // Настройка обработчиков событий и запуск приложения
+  init() {
+    // Кнопка повторной загрузки
+    this.view.retryBtn.addEventListener('click', () => {
+      this.loadPosts();
+    });
+
+    // Поиск с дебаунсом
+    this.view.searchInput.addEventListener('input', () => {
+      this.handleSearch();
+    });
+
+    // Начинаем следить за элементом внизу страницы
+    this.observer.observe(this.view.sentinelEl);
+  }
+
+  // Загрузка постов и обновление страницы
+  async loadPosts() {
+    if (!this.model.canLoadMore()) return;
+
+    this.view.showLoader();
+    this.view.hideError();
+
+    try {
+      await this.model.loadPosts();
+
+      this.updateView();
+      this.updateStatus();
+
+    } catch (error) {
+      console.error('Ошибка загрузки постов:', error);
+      this.view.showError(this.getErrorMessage(error));
+
+    } finally {
+      this.view.hideLoader();
     }
-  }, SEARCH_DELAY);
-});
+  }
 
-/* =====================================================================
-   9. ЗАПУСК
-   ===================================================================== */
+  // Обновление отображения на основе данных модели
+  updateView() {
+    const visiblePosts = this.model.getVisiblePosts();
 
-// Начинаем следить за сторожем. Сразу после observe() браузер вызывает
-// колбэк с текущим состоянием — так загружается первая порция.
-observer.observe(sentinelEl);
+    this.view.renderPosts(
+      visiblePosts,
+      this.model.searchQuery,
+      this.model.posts.length
+    );
+  }
+
+  // Обработка поискового запроса
+  handleSearch() {
+    clearTimeout(this.searchTimer);
+
+    this.searchTimer = setTimeout(() => {
+      const query = this.view.searchInput.value;
+
+      this.model.setSearchQuery(query);
+
+      this.updateView();
+
+      // Если поиск очищен, снова проверяем возможность загрузки
+      if (!this.model.searchQuery && this.model.hasMore) {
+        this.updateStatus();
+      }
+    }, this.SEARCH_DELAY);
+  }
+
+  // Обновление состояния бесконечной прокрутки
+  updateStatus() {
+    if (!this.model.hasMore) {
+      this.view.showEnd();
+      this.observer.disconnect();
+      return;
+    }
+
+    // Повторно проверяем видимость элемента-сторожа
+    this.observer.unobserve(this.view.sentinelEl);
+    this.observer.observe(this.view.sentinelEl);
+  }
+
+  // Преобразование технической ошибки в понятное сообщение
+  getErrorMessage(error) {
+    if (error.status) {
+      return `Сервер вернул ошибку (код ${error.status}). Попробуйте ещё раз чуть позже.`;
+    }
+
+    return 'Не удалось загрузить посты. Проверьте подключение к интернету и нажмите «Повторить».';
+  }
+}
+
+
+/* ============================================================
+   4. ЗАПУСК ПРИЛОЖЕНИЯ
+   Создаём объекты модели, представления и контроллера.
+   ============================================================ */
+
+const model = new Model();
+const view = new View();
+const controller = new Controller(model, view);
