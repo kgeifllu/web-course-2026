@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Zen-Money на Next.js
+ 
+Лабораторная работа №12–13 по дисциплине «JavaScript и веб-разработка».
+Киселевич Юлия, 3 курс, 4 группа.
+ 
+Приложение для учёта доходов и расходов: Next.js (App Router), собственные API routes и база данных SQLite.
+ 
+## Ссылки
+ 
+- Репозиторий: https://github.com/kgeifllu/web-course-2026
+- Код проекта: https://github.com/kgeifllu/web-course-2026/tree/main/task12-13/zen-money-next
+- Приложение на Vercel: https://web-course-2026-silk.vercel.app
+ 
+## Что умеет приложение
+ 
+- Просмотр списка операций с цветовой разметкой: доходы зелёным, расходы красным.
+- Сводка «Доходы / Расходы / Баланс».
+- Фильтры по типу, категории и диапазону дат (фильтрация выполняется в SQL-запросе на сервере).
+- Добавление, редактирование и удаление операций.
+- Создание собственных категорий.
+- Страница подробного просмотра операции.
+ 
+## Страницы
+ 
+| Адрес | Что показывает |
+|---|---|
+| `/` | список операций, сводка, фильтры |
+| `/add` | форма добавления операции и форма новой категории |
+| `/transaction/[id]` | детали операции, редактирование и удаление |
+ 
+Навигация между страницами сделана через `next/link`.
+ 
+## API
+ 
+| Метод | Роут | Назначение |
+|---|---|---|
+| GET | `/api/categories` | список категорий |
+| POST | `/api/categories` | создание категории |
+| GET | `/api/transactions` | список операций; параметры `?category_id=`, `?type=`, `?from=&to=` |
+| POST | `/api/transactions` | создание операции |
+| GET | `/api/transactions/:id` | одна операция |
+| PUT | `/api/transactions/:id` | обновление операции |
+| DELETE | `/api/transactions/:id` | удаление операции |
+ 
+Сервер проверяет входные данные: сумма должна быть числом больше 0, категория должна существовать, дата должна быть в формате ГГГГ-ММ-ДД. При ошибке возвращается статус 400 и `{ "error": "..." }`, для несуществующего id — 404, при сбое — 500.
+ 
+## Структура проекта (MVC)
+ 
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+app/             страницы и API routes (представление и маршрутизация)
+  api/           route handlers
+components/      React-компоненты интерфейса
+controllers/     валидация данных и формирование ответов
+models/          SQL-запросы к базе данных
+lib/             подключение к БД (db.js), запросы с клиента (api.js), форматирование
+```
+ 
+Подключение к базе вынесено в `lib/db.js` и импортируется во всех моделях, поэтому соединение открывается один раз.
+ 
+## Запуск локально
+ 
+```
+npm install
+npm run dev
+```
+ 
+Приложение откроется по адресу http://localhost:3000. Файл базы `database.sqlite` создаётся автоматически при первом запросе, стартовые категории («Еда», «Транспорт», «Зарплата») добавляются сами.
+ 
+## CSR, SSR и SSG в моём проекте
+ 
+CSR (клиентский рендеринг) — браузер получает почти пустую страницу и сам запрашивает данные через `fetch`. Так работают все страницы моего проекта: в них указано `"use client"`, а данные приходят из `/api/...`. SSR (серверный рендеринг) — готовый HTML с данными собирается на сервере при каждом запросе; в моём проекте так можно было бы сделать страницу `/transaction/[id]`, читая базу прямо на сервере. SSG (статическая генерация) — HTML собирается один раз при сборке проекта и отдаётся уже готовым; при `npm run build` так собираются каркасы страниц `/` и `/add`, а сами данные в них подгружаются позже в браузере.
+ 
+## API routes и Express-сервер
+ 
+Сходство: и Express-сервер из лабораторной №8–9, и API routes принимают HTTP-запрос, проверяют данные, обращаются к базе и возвращают JSON с нужным статусом (200, 201, 400, 404, 500). Логика моделей и валидации почти не изменилась. Отличие: Express был отдельным процессом на порту 3001, который нужно запускать отдельно, а API routes — часть самого Next.js-приложения: они запускаются и деплоятся вместе с интерфейсом как единое целое. Ещё маршруты в Express задаются кодом (`app.get('/transactions', ...)`), а в Next.js — структурой папок `app/api/.../route.js`, при этом HTTP-метод определяется именем экспортируемой функции (`GET`, `POST`, `PUT`, `DELETE`).
+ 
+## Деплой на Vercel и особенность SQLite
+ 
+Проект задеплоен на Vercel и подключён к GitHub-репозиторию: при каждом `git push` деплой запускается заново. Корневая папка проекта в настройках Vercel — `task12-13/zen-money-next`.
+ 
+Vercel работает как serverless-окружение, и записывать файлы в папку проекта там нельзя, доступна только папка `/tmp`. Поэтому в `lib/db.js` на Vercel файл базы создаётся в `/tmp`. Такой файл может пересоздаваться между вызовами функций и при новом деплое, поэтому данные в SQLite на Vercel не гарантированно сохраняются. Для постоянного хранения в продакшене нужна внешняя база данных.
+ 
+Наблюдение на практике: ВЫБЕРИТЕ ОДИН ВАРИАНТ И УДАЛИТЕ ЭТУ СТРОКУ.
+ 
+- Вариант А: добавленные операции сохранялись после обновления страницы, но пропали после нового деплоя (или через некоторое время).
+- Вариант Б: добавленные операции сохранялись всё время, пока я проверяла приложение, но при перезапуске окружения они могут пропасть.
+- Вариант В: после обновления страницы список операций оказался пустым.
+ 
