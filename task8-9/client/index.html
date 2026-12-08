@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zen-Money</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Zen-Money</h1>
+    <button id="theme-btn" type="button">Тёмная тема</button>
+  </header>
+
+  <main>
+    <p id="message" class="message" hidden></p>
+
+    <section class="summary" aria-label="Сводка">
+      <div class="sum sum--income"><span>Доходы</span><strong id="sum-income">0</strong></div>
+      <div class="sum sum--expense"><span>Расходы</span><strong id="sum-expense">0</strong></div>
+      <div class="sum"><span>Баланс</span><strong id="sum-balance">0</strong></div>
+    </section>
+
+    <div class="columns">
+      <section class="panel">
+        <h2 id="form-title">Новая операция</h2>
+        <form id="tx-form" novalidate>
+          <label>Тип
+            <select id="f-type">
+              <option value="expense">Расход</option>
+              <option value="income">Доход</option>
+            </select>
+          </label>
+          <label>Категория <select id="f-category"></select></label>
+          <label>Сумма <input id="f-amount" type="number" step="0.01" min="0" placeholder="0.00"></label>
+          <label>Дата <input id="f-date" type="date"></label>
+          <label>Комментарий <input id="f-comment" type="text" maxlength="200"></label>
+          <div class="row">
+            <button type="submit" id="f-submit">Добавить</button>
+            <button type="button" id="f-cancel" class="secondary" hidden>Отмена</button>
+          </div>
+        </form>
+
+        <h2>Своя категория</h2>
+        <form id="cat-form" novalidate>
+          <label>Название <input id="c-name" type="text" maxlength="50"></label>
+          <label>Тип
+            <select id="c-type">
+              <option value="expense">Расход</option>
+              <option value="income">Доход</option>
+            </select>
+          </label>
+          <button type="submit">Создать категорию</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Операции</h2>
+        <form id="filters" class="filters">
+          <label>Тип
+            <select id="flt-type">
+              <option value="">Все</option>
+              <option value="income">Доходы</option>
+              <option value="expense">Расходы</option>
+            </select>
+          </label>
+          <label>Категория <select id="flt-category"></select></label>
+          <label>С <input id="flt-from" type="date"></label>
+          <label>По <input id="flt-to" type="date"></label>
+          <button type="button" id="flt-reset" class="secondary">Сбросить</button>
+        </form>
+        <ul id="list" class="list"></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
